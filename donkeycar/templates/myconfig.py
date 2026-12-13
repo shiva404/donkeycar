@@ -17,6 +17,8 @@ JOYSTICK_THROTTLE_DIR = -1.0
 JOYSTICK_DEADZONE = 0.01
 
 # PWM values from calibrate (update after measuring on YOUR car).
+# Override this whole dict — top-level THROTTLE_*_PWM is ignored when
+# DRIVE_TRAIN_TYPE is PWM_STEERING_THROTTLE.
 # Reverse on most ESCs requires: reverse -> stopped -> reverse again.
 PWM_STEERING_THROTTLE = {
     "PWM_STEERING_PIN": "PCA9685.1:40.1",
@@ -32,7 +34,8 @@ PWM_STEERING_THROTTLE = {
     # the ESC is reprogrammed for Forward/Brake/Reverse (F/B/R).
     "THROTTLE_FORWARD_PWM": 410,
     "THROTTLE_STOPPED_PWM": 380,
-    "THROTTLE_REVERSE_PWM": 380,  # same as stop; reverse not available yet
+    # Same as stop = forward-only; PWMThrottle treats this as no reverse.
+    "THROTTLE_REVERSE_PWM": 380,
 }
 
 # Camera: use "MOCK" until rpicam-hello --list-cameras works, then "PICAM"

@@ -332,12 +332,9 @@ class PWMThrottle:
         self.zero_pulse = zero_pulse
         self.pulse = zero_pulse
 
-        # send zero pulse to calibrate ESC
-        logger.info("Init ESC")
-        self.controller.set_pulse(self.max_pulse)
-        time.sleep(0.01)
-        self.controller.set_pulse(self.min_pulse)
-        time.sleep(0.01)
+        # Hold neutral only. The old max→min→zero blip can put an already-powered
+        # ESC into programming/failsafe so calibrate works but drive never moves.
+        logger.info("Init ESC at neutral pulse=%s", self.zero_pulse)
         self.controller.set_pulse(self.zero_pulse)
         time.sleep(1)
         self.running = True
@@ -348,13 +345,24 @@ class PWMThrottle:
             self.controller.set_pulse(self.pulse)
 
     def run_threaded(self, throttle):
+        if throttle is None:
+            throttle = 0.0
         throttle = utils.clamp(throttle, self.MIN_THROTTLE, self.MAX_THROTTLE)
         if throttle > 0:
             self.pulse = dk.utils.map_range(throttle, 0, self.MAX_THROTTLE,
                                             self.zero_pulse, self.max_pulse)
-        else:
+        elif throttle < 0 and self.min_pulse != self.zero_pulse:
             self.pulse = dk.utils.map_range(throttle, self.MIN_THROTTLE, 0,
                                             self.min_pulse, self.zero_pulse)
+        else:
+            # zero throttle, or forward-only ESC (min_pulse == zero_pulse)
+            self.pulse = self.zero_pulse
+        if getattr(self, "_last_logged_pulse", None) != self.pulse:
+            self._last_logged_pulse = self.pulse
+            logger.debug(
+                "PWMThrottle thr=%+.3f -> pulse=%s (stop=%s fwd=%s rev=%s)",
+                throttle, self.pulse, self.zero_pulse, self.max_pulse,
+                self.min_pulse)
 
     def run(self, throttle):
         self.run_threaded(throttle)
@@ -1159,9 +1167,11 @@ class ArdPWMThrottle:
         if throttle > 0:
             self.pulse = dk.utils.map_range(throttle, 0, self.MAX_THROTTLE,
                                             self.zero_pulse, self.max_pulse)
-        else:
+        elif throttle < 0 and self.min_pulse != self.zero_pulse:
             self.pulse = dk.utils.map_range(throttle, self.MIN_THROTTLE, 0,
                                             self.min_pulse, self.zero_pulse)
+        else:
+            self.pulse = self.zero_pulse
         self.controller.set_esc_pulse(self.pulse)
 
     def shutdown(self):

@@ -1489,7 +1489,13 @@ class XboxOneJoystickController(JoystickController):
 
     def magnitude(self, reversed=False):
         def set_magnitude(axis_val):
-            self.set_throttle(xbox_trigger_magnitude(axis_val, reversed=reversed))
+            # Triggers are absolute F/B; do not apply JOYSTICK_THROTTLE_DIR
+            # (that dir is for stick Y). Applying dir made RT command reverse
+            # and look like "no throttle" on forward-only ESCs.
+            mag = xbox_trigger_magnitude(axis_val, reversed=reversed)
+            self.last_throttle_axis_val = mag
+            self.throttle = mag * self.throttle_scale
+            self.on_throttle_changes()
         return set_magnitude
 
 
