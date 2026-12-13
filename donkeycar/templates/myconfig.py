@@ -27,9 +27,12 @@ PWM_STEERING_THROTTLE = {
     "PWM_THROTTLE_INVERTED": False,
     "STEERING_LEFT_PWM": 460,
     "STEERING_RIGHT_PWM": 290,
-    "THROTTLE_FORWARD_PWM": 395,
-    "THROTTLE_STOPPED_PWM": 390,
-    "THROTTLE_REVERSE_PWM": 330,
+    # Calibrated: 385 barely moves, 410 = full forward. Stop just under creep.
+    # Below ~370 does nothing on this ESC → treat as forward-only until
+    # the ESC is reprogrammed for Forward/Brake/Reverse (F/B/R).
+    "THROTTLE_FORWARD_PWM": 410,
+    "THROTTLE_STOPPED_PWM": 380,
+    "THROTTLE_REVERSE_PWM": 380,  # same as stop; reverse not available yet
 }
 
 # Camera: use "MOCK" until rpicam-hello --list-cameras works, then "PICAM"
