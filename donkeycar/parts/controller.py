@@ -1021,7 +1021,21 @@ class JoystickController(object):
             time.sleep(3)
 
         while self.running:
-            button, button_state, axis, axis_val = self.js.poll()
+            try:
+                button, button_state, axis, axis_val = self.js.poll()
+            except OSError as e:
+                # BT pad sleep/drop → /dev/input/js0 vanishes (Errno 19)
+                logger.warning("Joystick lost (%s); waiting to reconnect...", e)
+                try:
+                    if self.js is not None and getattr(self.js, 'jsdev', None):
+                        self.js.jsdev.close()
+                except Exception:
+                    pass
+                self.js = None
+                while self.running and not self.init_js():
+                    time.sleep(2)
+                logger.info("Joystick reconnected.")
+                continue
 
             if axis is not None and axis in self.axis_trigger_map:
                 '''
@@ -1471,6 +1485,12 @@ class XboxOneJoystickController(JoystickController):
     https://github.com/Ezward/donkeypart_ps3_controller/blob/master/donkeypart_ps3_controller/part.py
     '''
     def __init__(self, *args, **kwargs):
+        # Stick / RT / LT each update their own channel; combined throttle
+        # uses largest abs value. Last-event-wins made rest axes zero a held
+        # RT/stick every few ms (drive jitters; xbox_throttle_test worked).
+        self._stick_throttle = 0.0
+        self._rt_throttle = 0.0
+        self._lt_throttle = 0.0
         super(XboxOneJoystickController, self).__init__(*args, **kwargs)
 
 
@@ -1487,16 +1507,32 @@ class XboxOneJoystickController(JoystickController):
         return self.js is not None
 
 
+    def set_throttle(self, axis_val):
+        '''Right-stick (or swapped left-stick) throttle axis.'''
+        self.last_throttle_axis_val = axis_val
+        self._stick_throttle = (
+            self.throttle_dir * axis_val * self.throttle_scale)
+        self._apply_combined_throttle()
+
+
     def magnitude(self, reversed=False):
         def set_magnitude(axis_val):
-            # Triggers are absolute F/B; do not apply JOYSTICK_THROTTLE_DIR
-            # (that dir is for stick Y). Applying dir made RT command reverse
-            # and look like "no throttle" on forward-only ESCs.
+            # Triggers are absolute F/B; do not apply JOYSTICK_THROTTLE_DIR.
             mag = xbox_trigger_magnitude(axis_val, reversed=reversed)
-            self.last_throttle_axis_val = mag
-            self.throttle = mag * self.throttle_scale
-            self.on_throttle_changes()
+            thr = mag * self.throttle_scale
+            if reversed:
+                self._lt_throttle = thr
+            else:
+                self._rt_throttle = thr
+            self._apply_combined_throttle()
         return set_magnitude
+
+
+    def _apply_combined_throttle(self):
+        self.throttle = max(
+            (self._stick_throttle, self._rt_throttle, self._lt_throttle),
+            key=lambda v: abs(v))
+        self.on_throttle_changes()
 
 
     def init_trigger_maps(self):

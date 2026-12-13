@@ -289,8 +289,15 @@ class PWMSteering:
         logger.info('PWM Steering created')
 
     def update(self):
+        # Only write on change + small sleep. A tight I2C busy-loop fights the
+        # throttle thread on the same PCA9685 and drops pulses.
+        last = None
         while self.running:
-            self.controller.set_pulse(self.pulse)
+            pulse = self.pulse
+            if pulse != last:
+                self.controller.set_pulse(pulse)
+                last = pulse
+            time.sleep(0.01)
 
     def run_threaded(self, angle):
         # map absolute angle to angle that vehicle can implement.
@@ -341,8 +348,16 @@ class PWMThrottle:
         logger.info('PWM Throttle created')
 
     def update(self):
+        # Only write on change + small sleep. A tight I2C busy-loop fights the
+        # steering thread on the same PCA9685 and drops throttle pulses
+        # (steering "works", drive throttle does not; xbox_throttle_test does).
+        last = None
         while self.running:
-            self.controller.set_pulse(self.pulse)
+            pulse = self.pulse
+            if pulse != last:
+                self.controller.set_pulse(pulse)
+                last = pulse
+            time.sleep(0.01)
 
     def run_threaded(self, throttle):
         if throttle is None:

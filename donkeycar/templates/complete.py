@@ -996,8 +996,10 @@ def add_drivetrain(V, cfg):
                                    max_pulse=dt['THROTTLE_FORWARD_PWM'],
                                    zero_pulse=dt['THROTTLE_STOPPED_PWM'],
                                    min_pulse=dt['THROTTLE_REVERSE_PWM'])
-            V.add(steering, inputs=['steering'], threaded=True)
-            V.add(throttle, inputs=['throttle'], threaded=True)
+            # Non-threaded: avoids two I2C busy-loops on the same PCA9685
+            # dropping throttle while steering still appears to work.
+            V.add(steering, inputs=['steering'], threaded=False)
+            V.add(throttle, inputs=['throttle'], threaded=False)
 
         elif cfg.DRIVE_TRAIN_TYPE == "I2C_SERVO":
             #
